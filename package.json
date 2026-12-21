@@ -1,0 +1,1 @@
+{"name":"bastion-regtest","private":true,"type":"module","version":"0.1.0","engines":{"node":">=22"},"scripts":{"start":"node server.mjs","test":"node --test tests/*.test.mjs"},"dependencies":{"@noble/curves":"2.5.1","@scure/btc-signer":"2.5.0","lucide-static":"1.94.0"}}
