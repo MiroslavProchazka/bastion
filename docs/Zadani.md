@@ -47,9 +47,17 @@ Transakce verze 2. Relativní zámek má časový bit 22, bit 31 vypnutý a doln
 
 ## 6. Rozhraní, soukromí a odolnost
 Povolit pouze loopback se správným Host a Origin. Žádné obecné RPC, zadávání privátních klíčů, hlavní síť ani libovolná cílová adresa. Statické soubory omezené na veřejný adresář, CSP bez vzdálených zdrojů. GET čte veřejný stav. POST přijímá omezené akce s ID sejfu, verzí stavu a explicitní volbou. Mutace serializovat. Oddělit přípravu, trvalé uložení a odeslání. Po pádu znovu dohledat známé TXID. Odeslat znovu jen stejnou transakci. Žádná citlivá data v logu. Export chránit jako citlivý, i když neobsahuje klíče. Kontrolní součet není důkaz původu. Srovnávat se známým sejfem a ověřit proti uzlu.
- 
+
 ## 7. Přejímka a rizika
 - Core odmítne předčasné výběry, nesprávné podpisy a dvojí útratu. Potvrdí každou oprávněnou cestu ve vlastním scénáři. Výše výstupu souhlasí po odečtení poplatků. Ověřit i výběr obou po roce.
 - Ověřit restart, neaktivitu, vypnutí heartbeat, přepínání sejfů, špatnou zálohu, import, práci bez klíče služby a režim kontaktu. V prohlížeči ověřit založení až po výběr, historii, mobil a desktop.
 - Produktové metriky pro uživatelské testy jsou čas do ověřené zálohy, počet chybných výběrů a dokončení obnovy bez podpory. Nesbírat vzdálenou telemetrii.
 - Před reálným provozem musí vzniknout samostatné klientské podpisy, fyzicky oddělená zařízení, ověřitelná registrace politiky na displeji peněženky, autentizovaný přenos záloh, nacvičená obnova bez poskytovatele, potvrzení doručení před vkladem, monitoring reorganizací a konfliktů, dlouhodobý plán poplatků, řešení ztracené zálohy a zrušení dědického plánu. Nutný nezávislý audit, test s konkrétním firmwarem a právní posouzení. [Dokumentace Trezoru](https://docs.trezor.io/trezor-firmware/common/bitcoin-signing.html) sama nedokládá podporu těchto listů. Nikdy neslibovat obnovu pouze ze seedu nebo ochranu před spoluprací vlastníka se službou.
+
+## 8. Druhá iterace po vyzkoušení
+[Apple HIG pro tlačítka](https://developer.apple.com/design/human-interface-guidelines/buttons) a [rozvržení](https://developer.apple.com/design/human-interface-guidelines/layout) vedly k větším cílům, oddělení potvrzení od zrušení a přepracování mobilních panelů. Z [domovské obrazovky Revolutu](https://www.revolut.com/blog/post/discover-rev-9-0/) vycházejí rychlé akce pod zůstatkem. Přepínač sejfu zůstává na stejném místě i v historii. Částka se na žádost skryje v přehledu. Klepnutí na kontakt otevírá přímý přechod do jeho role. Barva nikdy sama neurčuje přístup.
+
+Test na 390 px odhalil zdvojený ovladač importu a zavádějící zaokrouhlení prvního milníku na osm dní. Úprava ukazuje dny, hodiny či minuty a ponechává rozhodnutí na uzlu. Potvrzení výběru obsahuje příjemce, čistý výstup a způsob podpisu. Po ztrátě indexu jde obnovit neutracený sejf z balíčku na stejném řetězci s původním klíčem kontaktu. Automatická aktivace se při rekonstrukci záměrně nezapíná bez znalosti poslední kontroly.
+
+## 9. Společný čas a dokončení plánu
+Před posunem ukázat nové testovací datum a seznam ostatních dotčených sejfů. Rozlišit připomínku, automatickou aktivaci, nově otevřené podpisy a nedostupný stav. Při dlouhém skoku proběhne aktivace průběžně, takže v cíli může být výběr jiného sejfu už otevřený. Konečný stav určuje uzel. Čas se nemá posouvat při pouhém otevření dialogu. Výchozí jméno dalšího sejfu doplnit pořadovým číslem a při shodě názvu ve výběru ukázat začátek identifikátoru. Po výběru nahradit výzvu k záloze potvrzením a historií.

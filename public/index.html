@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0a0b0d" />
+    <title>Bastion • Bitcoinový sejf</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/fonts.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <button class="brand" data-a="home">
+          <img src="/favicon.svg" alt="" width="34" height="34" />Bastion
+        </button>
+        <nav id="nav" aria-label="Navigace"></nav>
+        <button data-a="status" id="status"><i></i>Regtest</button>
+      </div>
+    </header>
+    <main id="main" class="wrap"><div class="loading">Připojuji místní Bitcoin Core…</div></main>
+    <footer class="wrap">
+      <div><span>Testovací síť</span> · Bez skutečných peněz</div>
+      <button data-a="status">Jak funguje regtest?</button>
+    </footer>
+    <dialog id="modal" aria-labelledby="boxTitle"></dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>
