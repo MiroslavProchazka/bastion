@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0a0b0d" />
+    <title>Bastion • Bitcoinový sejf</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/fonts.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/mobile.css" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <script defer src="/passkey.js"></script>
+    <script type="module" src="/mobile.js"></script>
+  </head>
+  <body class="mobile lockedUI">
+    <header>
+      <div class="wrap bar">
+        <button class="brand" data-a="home">
+          <img src="/favicon.svg" alt="" width="34" height="34" />Bastion
+        </button>
+        <nav id="nav" aria-label="Navigace"></nav>
+        <div class="toptools">
+          <button data-a="status" id="status"><i></i>Regtest</button
+          ><button id="profile" aria-label="Přístup a oznámení" class="circle" hidden>
+            <svg class="icon"><use href="/icons.svg#user-round" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main id="main" class="wrap"><div class="loading">Připojuji Bastion…</div></main>
+    <footer class="wrap">
+      <div><span>Testovací síť</span> · Bez skutečných peněz</div>
+      <button id="install">Přidat na plochu</button>
+    </footer>
+    <dialog id="modal" aria-labelledby="boxTitle"></dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

@@ -2,6 +2,9 @@
 
 Bastion vytváří a utrácí skutečné bitcoinové transakce výhradně v oddělené lokální síti regtest. Mince nemají hodnotu. Aplikace nepřijímá skutečné vklady, nepodporuje mainnet a nevyžaduje seed. Všechny role může ovládat člověk s přístupem k tomuto počítači. Použij jen přezdívky. Nikdy sem nedávej skutečné údaje o majetku.
 
+## Mobilní verze
+Pro párování, oddělené přístupy a mobilní režim použij [návod Bastion Mobile](docs/Mobil.md). Následující postup popisuje původní lokální edici, ve které přepínáš role na Macu.
+
 ## Spuštění
 Na původním Macu mini je vše připravené. Otevři [Bastion](http://127.0.0.1:8786/). Pokud server po restartu neběží, ve složce `bastion-app` spusť `Bastion.command` nebo v ní proveď `npm start`. Počkej na hlášení Bastion · regtest a otevři stejnou adresu. Pro ukončení ručně spuštěné aplikace použij Ctrl+C. Pokud systém spuštění nedovolí, nepřeskakuj systémovou kontrolu.
 

@@ -1,3 +1,4 @@
+const mobile = document.body.classList.contains('mobile')
 import { previewImpact } from './impact.js'
 import { letter, checklist, parseKit } from './recovery.js'
 import { art } from './art.js'
@@ -77,13 +78,25 @@ function error(e) {
 }
 async function api(url, body) {
   const res = await fetch('/api/' + url, {
-    headers: { 'X-Bastion': 'regtest', 'Content-Type': 'application/json' },
+    headers: {
+      ...(mobile ? { 'X-View': window.bastionView } : {}),
+      'X-Bastion': 'regtest',
+      'Content-Type': 'application/json',
+    },
     method: body ? 'POST' : 'GET',
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => {
     throw Error('Místní aplikace je nedostupná. Zkontroluj, zda běží.')
   })
+  if (mobile && res.status === 401) {
+    location.replace('/')
+    throw Error('Přístup vypršel.')
+  }
   const data = await res.json()
+  if (mobile && data.access === 'contact') {
+    location.replace('/')
+    throw Error('Přístup se změnil.')
+  }
   if (!res.ok) throw Error(data.error || 'Požadavek se nepodařil.')
   return data
 }
@@ -156,7 +169,7 @@ function landing() {
  <h1>Tvůj bitcoin.<br><em>Tvoji blízcí.</em></h1>
  <p>Vyber člověka, kterému věříš. Vyzkoušej si, jak se k bitcoinu dostane, i když tu jednou nebudeš.</p>
  <div class="actions">${go('new', 'Vytvořit sejf')}${b('guide', 'Jak to funguje', 'circle-play', 'btn soft')}</div>
- <small class="fine">${icon('flask-conical')} Zkušební mince bez hodnoty · Bez registrace</small>
+ <small class="fine">${icon('flask-conical')} Zkušební mince bez hodnoty · Izolovaná síť</small>
  </div>${art(null, esc)}</section>
  <div class="sectiontitle"><h2>Po aktivaci sejfu</h2>${b('rules', 'Pravidla', 'info', 'quiet')}</div>${timeline()}`
 }
@@ -207,6 +220,7 @@ function home() {
  ${locked ? quick('activate', 'play', 'Aktivovat') : spent ? quick('new', 'plus', 'Nový sejf') : quick('withdraw', 'arrow-up-right', 'Vybrat')}
  ${quick('restore', 'shield-check', 'Obnova')}${quick('log', 'history', 'Aktivita')}${quick('proof', 'scan-line', 'Důkaz')}
  </div></div>${art(v, esc)}</section>
+ ${mobile && v.joint ? `<section class="panel joint"><h3>Čeká na souhlas kontaktu</h3><p>Společný výběr čeká do ${new Date(v.joint.until).toLocaleTimeString('cs-CZ')}. Změna kteréhokoli sejfu žádost zruší. Kontakt otevře svůj přehled a zvolí Obnovit.</p><div class="actions">${b('refresh', 'Ověřit stav', 'refresh-cw', 'btn small')}${b('cancelJoint', 'Zrušit žádost', '', 'quiet')}</div></section>` : ''}
  <div class="panels">
  ${
    locked
@@ -248,13 +262,13 @@ function restore() {
 
   const ready = savedKit?.id === v.id
   return `<div class="sectiontitle"><h1>Obnova <em>sejfu.</em></h1></div>
- <div class="switch">${b('as-owner', 'Vlastník', 'user-round', role === 'owner' ? 'sel' : '')}${b('as-contact', 'Kontakt', 'users-round', role === 'contact' ? 'sel' : '')}</div>
+ ${mobile ? b('contact', v.paired ? 'Správa kontaktu' : 'Připojit kontakt', 'users-round', 'btn small') : ''}<div class="switch">${b('as-owner', 'Vlastník', 'user-round', role === 'owner' ? 'sel' : '')}${b('as-contact', 'Kontakt', 'users-round', role === 'contact' ? 'sel' : '')}</div>
  <div class="columns"><div>
  <p class="lede">${role === 'owner' ? 'Ulož balíček a dopis odděleně. Kdo má balíček, může spustit odpočet. K výběru ale potřebuje i správný klíč.' : 'Ověř soubor od vlastníka proti tomuto sejfu. Samotné načtení nespustí odpočet. Testovací klíče jsou uložené na tomto Macu.'}</p>
  <div class="list">${role === 'owner' ? row('kit', 'Stáhnout balíček', 'Veřejná pravidla a podepsaná aktivace · JSON', 'download') + row('letter', 'Dopis pro kontakt', 'Otevři stažený dopis a vytiskni ho · HTML', 'mail') : ''}
- ${row('upload', 'Načíst a ověřit balíček', 'Soubor zůstane na tomto počítači', 'file-check-2')}</div>
+ ${row('upload', 'Načíst a ověřit balíček', mobile ? 'Soubor se ověří na tvém Macu' : 'Soubor zůstane na tomto počítači', 'file-check-2')}</div>
  <input hidden type="file" id="file" accept=".json,application/json">
- ${ready && v.stage === 'locked' ? go('activate', 'Aktivovat z balíčku') : v.stage === 'active' ? go('home', 'Přejít k výběru') : ''}
+ ${!mobile && ready && v.stage === 'locked' ? go('activate', 'Aktivovat z balíčku') : v.stage === 'active' ? go('home', 'Přejít k výběru') : ''}
  </div><aside class="panel"><div class="heading">${icon('shield-check')}Kontrola obnovy</div>
  ${checklist(v)
    .map(
@@ -267,13 +281,13 @@ function restore() {
 }
 function guide() {
   return `<section class="inner"><span class="eyebrow">${icon('book-open')}Průvodce</span><h1>Jak to <em>funguje?</em></h1>
- <p class="lede">Zkus si roli vlastníka i člověka, kterému důvěřuješ. Používáš skutečné bitcoinové transakce na soukromé testovací síti.</p>
+ <p class="lede">${mobile ? 'Připoj kontakt přes jeho jméno v přehledu.' : 'Zkus si roli vlastníka i člověka, kterému důvěřuješ.'} Používáš skutečné bitcoinové transakce na soukromé testovací síti.</p>
  <div class="list">
  ${row('new', '01   Vytvoř sejf', 'Testovací vklad se uzamkne dvěma podpisy.', 'vault')}
  ${row('restore', '02   Připrav kontakt', 'Ulož a ověř balíček. Dopis neobsahuje klíče.', 'mail')}
  ${row('rules', '03   Spusť odpočet', 'Aktivuj sejf ručně, nebo vynech kontrolu.', 'timer')}
  ${row('status', '04   Ověř výsledek', 'Bitcoin Core zkontroluje každý výběr.', 'scan-line')}</div>
- <p>Všechny role v této laboratoři ovládáš na jednom počítači. Nic se neposílá skutečným kontaktům. Aplikace neslouží k úschově peněz.</p></section>`
+ <p>${mobile ? 'Kontakt musí schválit společný výběr ze svého účtu.' : 'Všechny role v této laboratoři ovládáš na jednom počítači.'} Nic se neposílá skutečným kontaktům. Aplikace neslouží k úschově peněz.</p></section>`
 }
 function render() {
   $('#nav').innerHTML = tabs.map(([a, t, i]) => b(a, t, i, page === a ? 'selected' : '')).join('')
@@ -346,7 +360,7 @@ modal.addEventListener('submit', (e) => {
  ${detail('Vklad', sats(draft.sats))}${detail('Aktivace a výběr', '2 × 500 sat')}${detail('K výběru', sats(draft.sats - 1000))}
  ${detail('Kontrola', draft.interval ? draft.interval + ' dní + 7 dní navíc' : 'Vypnutá')}
  <p>7 dní po aktivaci můžete vybírat společně, po 30 dnech ty a po 365 dnech i kontakt samostatně.</p>
- <p>Testovací vklad financuje lokální uzel včetně 500 sat za jeho vytvoření. Každý sejf má vlastní zálohu. Obě role ovládáš na tomto Macu.</p>
+ <p>Testovací vklad financuje lokální uzel včetně 500 sat za jeho vytvoření. Každý sejf má vlastní zálohu. ${mobile ? 'Kontakt připojíš po založení sejfu.' : 'Obě role ovládáš na tomto Macu.'}</p>
  ${go('create', 'Potvrdit a vložit')}${b('edit', 'Zpět k úpravám', '', 'quiet')}`,
     '02 / 02   ·   Regtest',
   )
@@ -447,6 +461,39 @@ async function handle(a) {
     role = arg
     return render()
   }
+  if (mobile && a === 'contact') {
+    return box(
+      'Přístup kontaktu',
+      `<h3>${esc(v.person)}</h3>
+    <p>${v.paired ? 'Telefon je připojený. Kontakt vidí jen tento sejf.' : v.invited ? 'Kód je připravený. Při vytvoření nového starší přestane platit.' : 'Kontakt potřebuje přístup do stejné soukromé sítě. Otevře adresu aplikace a vytvoří si vlastní přístupový klíč.'}</p>
+    <p>Kontakt může spustit odpočet, schválit společný výběr pro vlastníka a po roce vybrat sám. Klíče k bitcoinům zůstávají na Macu.</p>
+    ${v.stage !== 'spent' && !v.paired ? go('invite', 'Vytvořit jednorázový kód') : ''}
+    ${v.paired || v.invited ? b('unpair', v.paired ? 'Odpojit kontakt' : 'Zrušit pozvánku', '', 'btn') : ''}
+    ${b('refresh', 'Ověřit stav', 'refresh-cw', 'quiet')}`,
+    )
+  }
+  if (mobile && a === 'invite') {
+    const { code, until } = await api('invite', { id: v.id, revision: state.revision })
+    v.invited = true
+    box(
+      'Připojit kontakt',
+      `<p>Na druhém telefonu otevři přes Tailscale stejnou adresu aplikace a vyber Mám párovací kód.</p><code>${esc(location.origin)}</code><div class="digits">${code.match(/.{4}/g).join(' ')}</div><p>Platí do ${new Date(until).toLocaleTimeString('cs-CZ')}. Kód ukaž jen vybranému člověku. Umožňuje ovládat tento sejf jako kontakt.</p>${go('refresh', 'Zkontrolovat spojení')}${b('unpair', 'Zrušit přístup', '', 'quiet')}`,
+    )
+    setTimeout(() => {
+      if (modal.querySelector('.digits')) modal.close()
+    }, 600000)
+    return
+  }
+  if (mobile && a === 'unpair')
+    return box(
+      'Zrušit přístup?',
+      `<p>Telefon i kód přestanou fungovat. Tento krok nemění pravidla pro podpisy ani případné dříve stažené balíčky.</p>${go('disconnect', 'Odpojit přístup')}${b('close', 'Zpět', '', 'quiet')}`,
+    )
+  if (mobile && a === 'disconnect') {
+    await api('disconnect', { id: v.id, revision: state.revision })
+    return mutate('refresh', {}, 'Přístup odpojen.')
+  }
+  if (mobile && a === 'cancelJoint') return mutate('reject', {}, 'Žádost zrušena.')
   if (a === 'contact' && v.stage === 'spent') return proof()
   if (a === 'contact')
     return box(
@@ -467,6 +514,7 @@ async function handle(a) {
   if (a === 'beat') return mutate('beat', {}, 'Aktivita potvrzena.')
   if (cmd === 'rule') {
     if (v.stage === 'locked') return rules()
+    if (mobile && +arg === 365 && v.routes.includes(365)) return handle('contact')
     if (v.routes.includes(+arg)) return handle('withdraw')
     return handle('jump-' + arg)
   }
@@ -497,7 +545,7 @@ async function handle(a) {
       ? mutate(arg, {}, arg === 'miss' ? 'Kontrola čeká na odpověď.' : 'Sejf byl aktivován.')
       : mutate('advance', { day: +arg }, 'Čas ověřen v Bitcoin Core.')
   if (a === 'activate') {
-    const fromKit = page === 'restore' && savedKit?.id === v.id
+    const fromKit = !mobile && page === 'restore' && savedKit?.id === v.id
     return box(
       'Spustit odpočet?',
       `<p>${fromKit ? 'Použije se ověřená aktivace z balíčku.' : 'Odešleš předem podepsanou transakci.'} Prvních sedm dní nevybere nikdo. Potom se možnosti postupně otevřou.</p>
@@ -521,7 +569,7 @@ async function handle(a) {
     return box(
       'Zvol podpisy',
       `<p>Vyber, kdo podepíše výběr celého zůstatku. Každá možnost vede do určené testovací peněženky.</p><div class="list">${[
-        ...v.routes,
+        ...v.routes.filter((d) => !mobile || d !== 365),
       ]
         .reverse()
         .map((d) =>
@@ -535,6 +583,19 @@ async function handle(a) {
         .join('')}</div>`,
     )
   }
+  if (mobile && cmd === 'sign' && arg === '7') {
+    if (!v.paired) return handle('contact')
+    if (v.joint)
+      return box(
+        'Žádost už čeká',
+        `<p>Kontakt musí potvrdit výběr. Obnov stav před dalším krokem.</p>${go('refresh', 'Ověřit stav')}`,
+      )
+    return box(
+      'Požádat o souhlas?',
+      `<p>Kontakt bude mít 10 minut na schválení. Po potvrzení přijde zůstatek do testovací peněženky vlastníka a sejf se uzavře.</p><h3>${sats(v.sats - 2 * v.fee)}</h3>${detail('Poplatek', sats(v.fee))}${go('askJoint', 'Vytvořit žádost')}${b('close', 'Zrušit', '', 'quiet')}`,
+    )
+  }
+  if (mobile && a === 'askJoint') return mutate('withdraw', { day: 7 }, 'Žádost je připravená pro kontakt.')
   if (cmd === 'sign')
     return box(
       'Potvrď výběr',

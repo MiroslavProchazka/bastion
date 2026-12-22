@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0a0b0d" />
+    <title>Bastion • Bez spojení</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+          max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+        min-height: 100vh;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        color: #f2f0ea;
+        background: radial-gradient(ellipse at 50% 25%, #f7b95512, transparent 56%), #0a0b0d;
+        font:
+          1rem/1.55 system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      main {
+        max-width: 24rem;
+      }
+      header {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 1.25rem;
+        letter-spacing: -0.05em;
+        font-weight: 650;
+      }
+      h1 {
+        font-size: clamp(2.1rem, 9vw, 3rem);
+        margin: 2rem 0 1rem;
+        line-height: 1.1;
+        letter-spacing: -0.055em;
+        text-wrap: balance;
+      }
+      p {
+        color: #b7bac2;
+        text-wrap: pretty;
+        margin: 0 0 2rem;
+      }
+      a {
+        display: inline-flex;
+        gap: 0.6rem;
+        align-items: center;
+        padding: 0.8rem 1.4rem;
+        min-height: 48px;
+        background: #f2f0ea;
+        color: #0a0b0d;
+        border-radius: 99px;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      a:focus-visible {
+        outline: 3px solid #f7b955;
+        outline-offset: 5px;
+      }
+      a:active {
+        background: #f7b955;
+      }
+      small {
+        display: block;
+        color: #acafb7;
+        margin-top: 2rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M6 27V9l3-2 3 2V5h8v4l3-2 3 2v18H6z" fill="#f7b955" />
+          <rect x="13.5" y="17" width="5" height="10" rx="2.5" fill="#0a0b0d" />
+        </svg>
+        Bastion
+      </header>
+      <h1>Spojení se přerušilo</h1>
+      <p>
+        Zkontroluj připojení k síti a zkus to znovu. Bez spojení se serverem nejde ověřit stav sejfu ani
+        potvrdit žádnou akci.
+      </p>
+      <a href="/">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M20 5v6h-6M20 11a8 8 0 1 0-1.6 6" />
+        </svg>
+        Zkusit znovu
+      </a>
+      <small>Testovací síť · Bez skutečných peněz</small>
+    </main>
+  </body>
+</html>

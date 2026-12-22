@@ -1,0 +1,215 @@
+[hidden],
+.lockedUI nav {
+  display: none !important;
+}
+.mobile {
+  padding-top: env(safe-area-inset-top);
+}
+.lockedUI #status {
+  pointer-events: none;
+}
+.lockedUI footer.wrap {
+  margin-bottom: max(18px, env(safe-area-inset-bottom)) !important;
+}
+.mobile.covered main,
+.mobile.covered dialog,
+.mobile.covered #toast {
+  visibility: hidden;
+}
+.toptools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#profile {
+  height: 44px;
+  width: 44px;
+  background: var(--raised);
+}
+.unlock {
+  min-height: calc(100svh - 190px);
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px;
+  padding: 36px 0;
+}
+.unlock .welcome {
+  grid-row: 1;
+  max-width: 440px;
+}
+.unlock .person {
+  display: none;
+}
+.unlock h1 {
+  font-size: clamp(54px, 6.1vw, 80px);
+  margin: 0 0 24px;
+}
+.unlock p:not(.err) {
+  font-size: 18px;
+  max-width: 360px;
+  margin-bottom: 26px;
+}
+.welcome .btn,
+.heir .btn,
+.pairing .btn {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.welcome .quiet {
+  display: flex;
+  margin: auto;
+}
+.welcome .btn.white {
+  background: linear-gradient(120deg, #ffdaa0, #f6b855);
+  color: #1b1308;
+}
+.unlock .btn:active,
+#profile:active,
+.mobile .btn:active {
+  transform: scale(0.975);
+}
+.unlock .err:empty {
+  display: none;
+}
+.heir,
+.pairing {
+  max-width: 580px;
+  margin: 32px auto;
+  display: grid;
+  gap: 16px;
+}
+.heir .panel,
+.heir .panel > p {
+  margin: 0 0 18px;
+}
+.heir h1,
+.pairing h1 {
+  font-size: clamp(34px, 6vw, 52px);
+  margin: 16px 0;
+}
+.heir code,
+.pairing code {
+  display: block;
+  word-break: break-all;
+  margin: 14px 0;
+}
+.pairing img {
+  display: block;
+  max-width: 200px;
+  margin: 14px auto;
+  border-radius: 20px;
+}
+.pairing p {
+  margin-bottom: 14px;
+}
+#pin,
+.digits {
+  font: 500 clamp(20px, 5.7vw, 27px)/1.4 var(--mono);
+  letter-spacing: 1px;
+  text-align: center;
+}
+.digits {
+  margin: 24px auto;
+  color: var(--gold);
+  letter-spacing: 0;
+}
+#pin {
+  margin: 12px 0 20px;
+  width: 100%;
+  height: 64px;
+}
+.mobile .joint {
+  margin: 16px 0;
+}
+.mobile dialog {
+  overscroll-behavior: contain;
+  max-height: 92dvh;
+}
+@media (min-width: 781px) and (max-width: 970px) {
+  .mobile nav button {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 780px) {
+  .unlock {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    min-height: calc(100svh - 180px);
+    padding: 0 0 18px;
+    text-align: center;
+  }
+  .vaultMark {
+    width: min(90vw, 46svh, 360px);
+    margin: -8px auto 4px;
+    pointer-events: none;
+  }
+  .vaultMark .art {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+  .unlock h1 {
+    font-size: clamp(41px, 11vw, 55px);
+    margin-bottom: 16px;
+  }
+  .unlock p:not(.err) {
+    font-size: 16px;
+    max-width: 270px;
+    margin: 0 auto 24px;
+  }
+  .welcome {
+    width: 100%;
+    max-width: 372px;
+  }
+  .lockedUI main {
+    padding-bottom: 0;
+  }
+  .heir,
+  .pairing {
+    margin-top: 16px;
+  }
+  .mobile input,
+  .mobile select {
+    font-size: 16px;
+  }
+}
+@media (max-height: 700px) and (max-width: 780px) {
+  .vaultMark {
+    width: 205px;
+  }
+  .unlock p:not(.err) {
+    margin-bottom: 16px;
+  }
+}
+@media (max-width: 370px) {
+  .toptools {
+    gap: 4px;
+  }
+  .mobile #status {
+    font-size: 12px;
+  }
+  .mobile .brand {
+    gap: 2px;
+  }
+  .mobile .bar {
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .unlock,
+  .heir {
+    animation: appear 0.32s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+.mobile .switch {
+  display: none;
+}

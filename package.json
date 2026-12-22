@@ -8,10 +8,16 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "mobile": "node mobile.mjs"
   },
   "dependencies": {
-    "@scure/btc-signer": "2.5.0"
+    "@levischuck/tiny-cbor": "0.4.2",
+    "@scure/btc-signer": "2.5.0",
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
+    "qrcode": "1.5.4",
+    "web-push": "4.0.0"
   },
   "devDependencies": {
     "lucide-static": "1.94.0",
