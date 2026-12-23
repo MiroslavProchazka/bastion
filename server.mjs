@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { readFileSync, mkdirSync, existsSync, lstatSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, networkInterfaces } from 'node:os'
 import { resolve, join, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
@@ -11,6 +11,15 @@ const root = fileURLToPath(new URL('./public/', import.meta.url))
 const port = Number(process.env.BASTION_PORT || 8786)
 if (!Number.isInteger(port) || port < 1024 || port > 50000) throw Error('Neplatný port')
 const host = '127.0.0.1:' + port
+const lan = process.env.BASTION_LAN === '1'
+const allowedHosts = new Set([host])
+if (lan) {
+  allowedHosts.add('localhost:' + port)
+  for (const list of Object.values(networkInterfaces()))
+    for (const address of list || [])
+      if ((address.family === 'IPv4' || address.family === 4) && !address.internal)
+        allowedHosts.add(address.address + ':' + port)
+}
 const dir = resolve(
   process.env.BASTION_HOME || join(homedir(), 'Library/Application Support/Bastion Regtest'),
 )
@@ -62,7 +71,7 @@ const server = createServer(async (req, res) => {
   }
   const forbidden = () => send(403, { error: 'Nepovolený zdroj.' })
   try {
-    if (req.headers.host !== host || (req.headers['sec-fetch-site'] === 'cross-site' && req.url !== '/'))
+    if (!allowedHosts.has(req.headers.host) || (req.headers['sec-fetch-site'] === 'cross-site' && req.url !== '/'))
       return forbidden()
     if (req.method === 'GET') {
       if (req.url === '/api/state') return send(200, await enqueue(() => lab.view()))
@@ -90,7 +99,7 @@ const server = createServer(async (req, res) => {
     if (
       req.method !== 'POST' ||
       req.url !== '/api/action' ||
-      req.headers.origin !== 'http://' + host ||
+      req.headers.origin !== 'http://' + req.headers.host ||
       req.headers['content-type'] !== 'application/json' ||
       req.headers['x-bastion'] !== 'regtest'
     )
@@ -141,7 +150,9 @@ try {
   lab = new Lab(n, dir)
   await lab.sync()
   await lab.view()
-  server.listen(port, '127.0.0.1', () => console.log('Bastion · regtest · http://' + host))
+  server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', () =>
+    console.log('Bastion · regtest · http://' + host + (lan ? ' · dostupné v domácí síti' : '')),
+  )
 } catch {
   await close()
   console.error('Nepodařilo se načíst stav sejfů.')

@@ -8,6 +8,8 @@ Pro párování, oddělené přístupy a mobilní režim použij [návod Bastion
 ## Spuštění
 Na původním Macu mini je vše připravené. Otevři [Bastion](http://127.0.0.1:8786/). Pokud server po restartu neběží, ve složce `bastion-app` spusť `Bastion.command` nebo v ní proveď `npm start`. Počkej na hlášení Bastion · regtest a otevři stejnou adresu. Pro ukončení ručně spuštěné aplikace použij Ctrl+C. Pokud systém spuštění nedovolí, nepřeskakuj systémovou kontrolu.
 
+Pro otevření z MacBook Airu nebo jiného zařízení v domácí síti spusť `Bastion LAN.command` (nebo `BASTION_LAN=1 npm start`). Aplikace pak poslouchá na portu 8786 na všech místních IPv4 adresách, například `http://192.168.0.4:8786/`, a přijímá jen hlavičky s adresou tohoto počítače. Desktop nemá přihlašování: kdokoli v domácí síti může sejfy ovládat. Zapínej ho jen v síti, které věříš, a po skončení ho ukonči. `Bastion.command` zůstává dostupný jen na tomto Macu.
+
 Přiložený balíček pro Apple Silicon vyžaduje Node.js 22 nebo vyšší. Rozbal celou složku. Složky `core` a `bastion-app` musí zůstat vedle sebe. Balíček obsahuje produkční závislosti a lokální verzi Bitcoin Core pro arm64. Pro práci s čistým zdrojovým kódem spusť `npm ci --ignore-scripts` a nastav `BASTION_CORE` na absolutní cestu k ověřenému programu bitcoind 32.1. Pro testy použij `npm test`. Další příkazy v rámci aplikace se provádějí jen proti jejímu vlastnímu uzlu.
 
 ## První průchod
@@ -22,7 +24,7 @@ Přiložený balíček pro Apple Silicon vyžaduje Node.js 22 nebo vyšší. Roz
 Při ztrátě indexu vybíráš **Obnova** a načteš stejný balíček. Potřebuješ původní řetězec s neutraceným výstupem a odpovídající klíč kontaktu na stejném Macu. Aplikace ověří skutečný vklad a obsah aktivační transakce. Po rekonstrukci mají sejf a kontakt obecný název, historie před obnovou není dostupná a kontrola aktivity je vypnutá. Import klíče zvenčí není podporovaný. Dopis není dědická smlouva ani záloha privátního klíče. Klíče a smluvní dokumenty patří odděleně.
 
 ## Technický provoz
-- Aplikace poslouchá pouze na lokálním rozhraní počítače. Výchozí port je 8786, pro Core je to o 20 000 více. Spuštění v odděleném testovacím adresáři je možné přes `BASTION_HOME` a s jinou dvojicí portů přes `BASTION_PORT`. Neměň síť uzlu.
+- Ve výchozím režimu aplikace poslouchá pouze na lokálním rozhraní počítače. Režim domácí sítě (`BASTION_LAN=1`) poslouchá na všech místních IPv4 adresách a přijímá jen hlavičky s adresou tohoto počítače. Výchozí port je 8786, pro Core je to o 20 000 více. Spuštění v odděleném testovacím adresáři je možné přes `BASTION_HOME` a s jinou dvojicí portů přes `BASTION_PORT`. Neměň síť uzlu.
 - Data jsou ve složce `~/Library/Application Support/Bastion Regtest` mimo zdrojové soubory. Obsahuje lokální řetězec, čas, index transakcí, zásobu testovacích výstupů a testovací podepisovací klíče. **Složku nikdy nezveřejňuj ani neposílej.** Klíče jsou soubory omezené právy uživatele, nejsou chráněny hardwarovou peněženkou. Server neověřuje identitu lokálního uživatele. Nepoužívej na sdíleném nechráněném stroji.
 - Zásoba stačí na 100 sejfů po 10 000 až 100 000 000 sat. První spuštění těží počáteční bloky. Poplatek každé transakce je 500 sat. První poplatek hradí testovací zdroj, ostatní dva odečítá sejf. Nejde o odhad tržního poplatku.
 - Při konfliktu dvou karet se druhá změna odmítne. Při výpadku zkontroluj po restartu **Aktivita** a **Důkaz**. Uzel může dokončit již připravenou operaci se stejným identifikátorem. Nezakládej stejný vklad naslepo.
