@@ -1,7 +1,7 @@
 // Jedinou uloženou odpovědí je veřejná statická stránka bez uživatelských dat.
 // Verzi měníme při změně offline.html. Nová verze počká, až se stará přestane používat.
 const cachePrefix = 'bastion-offline-'
-const cacheName = cachePrefix + 'v1'
+const cacheName = cachePrefix + 'v2'
 const fallback = '/offline.html'
 const home = new URL('/', self.location.origin).href
 

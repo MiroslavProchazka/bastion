@@ -200,3 +200,27 @@ test('Ztráta indexu, obnova jen s kontaktem, celá částka a poškozený balí
     await n.stop()
   }
 })
+
+test('Obnova rozpozná aktivaci v mempoolu a nepřebírá ověření', async () => {
+  const root = mkdtempSync(tmpdir() + '/bastion-mempool-')
+  const n = await nodeStart(root, port)
+  try {
+    const lab = new Lab(n, root)
+    const v = await lab.create(opts)
+    const backup = kit(v)
+    assert.equal(await n.rpc('sendrawtransaction', backup.activationHex), backup.activationId)
+    const mempool = await n.txInfo(v.activation)
+    assert.ok(!mempool.confirmations)
+    assert.equal(mempool.hex, backup.activationHex)
+    const { renameSync } = await import('node:fs')
+    renameSync(lab.path, lab.path + '.saved')
+    renameSync(lab.store + '/' + v.id + '.owner', lab.store + '/' + v.id + '.owner.saved')
+    const recovered = new Lab(n, root)
+    await recovered.act({ action: 'recover', revision: 0, kit: backup })
+    const restored = recovered.find(v.id)
+    assert.equal(restored.stage, 'active')
+    assert.equal(restored.verified, false)
+  } finally {
+    await n.stop()
+  }
+})

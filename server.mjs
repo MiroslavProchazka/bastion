@@ -1,8 +1,9 @@
 import { createServer } from 'node:http'
-import { readFileSync, mkdirSync, existsSync } from 'node:fs'
+import { readFileSync, mkdirSync, existsSync, lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { resolve, join, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import { Lab, InputError } from './lib/lab.mjs'
 import { nodeStart } from './lib/core.mjs'
 process.umask(0o077)
@@ -14,6 +15,8 @@ const dir = resolve(
   process.env.BASTION_HOME || join(homedir(), 'Library/Application Support/Bastion Regtest'),
 )
 mkdirSync(dir, { recursive: true, mode: 0o700 })
+if (!lstatSync(dir).isDirectory() || lstatSync(dir).mode & 0o077)
+  throw Error('Složka s daty Bastionu musí mít oprávnění jen pro vlastníka (0700): ' + dir)
 const n = await nodeStart(dir, port + 20000)
 let tail = Promise.resolve(),
   lab
@@ -28,7 +31,21 @@ const headers = {
   'Cache-Control': 'no-store',
   'Cross-Origin-Resource-Policy': 'same-origin',
   'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
   'Referrer-Policy': 'no-referrer',
+}
+const cacheable = new Set(['.woff2', '.png', '.jpg', '.svg'])
+const compressible = new Set(['.html', '.css', '.js', '.svg'])
+function wantsGzip(value) {
+  return String(value || '')
+    .split(',')
+    .some((part) => {
+      const [name, ...params] = part.trim().split(';')
+      const q = params.map((p) => p.trim()).find((p) => p.startsWith('q='))
+      return name.trim() === 'gzip' && (!q || Number(q.slice(2)) > 0)
+    })
 }
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -39,8 +56,8 @@ const types = {
   '.svg': 'image/svg+xml',
 }
 const server = createServer(async (req, res) => {
-  const send = (status, body, type = 'application/json') => {
-    res.writeHead(status, { ...headers, 'Content-Type': type })
+  const send = (status, body, type = 'application/json', extra = {}) => {
+    res.writeHead(status, { ...headers, 'Content-Type': type, ...extra })
     res.end(type === 'application/json' ? JSON.stringify(body) : body)
   }
   const forbidden = () => send(403, { error: 'Nepovolený zdroj.' })
@@ -57,7 +74,18 @@ const server = createServer(async (req, res) => {
       const path = req.url === '/' ? 'index.html' : req.url.slice(1)
       if (!/^[a-zA-Z0-9_-]+\.[a-z0-9]+$/.test(path) || !types[extname(path)] || !existsSync(join(root, path)))
         return send(404, {})
-      return send(200, readFileSync(join(root, path)), types[extname(path)])
+      const kind = extname(path)
+      const data = readFileSync(join(root, path))
+      const extra = {}
+      if (cacheable.has(kind)) extra['Cache-Control'] = 'public, max-age=3600'
+      if (compressible.has(kind)) {
+        extra['Vary'] = 'Accept-Encoding'
+        if (wantsGzip(req.headers['accept-encoding'])) {
+          extra['Content-Encoding'] = 'gzip'
+          return send(200, gzipSync(data), types[kind], extra)
+        }
+      }
+      return send(200, data, types[kind], extra)
     }
     if (
       req.method !== 'POST' ||

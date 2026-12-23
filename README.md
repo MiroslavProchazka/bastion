@@ -27,7 +27,7 @@ Při ztrátě indexu vybíráš **Obnova** a načteš stejný balíček. Potřeb
 - Zásoba stačí na 100 sejfů po 10 000 až 100 000 000 sat. První spuštění těží počáteční bloky. Poplatek každé transakce je 500 sat. První poplatek hradí testovací zdroj, ostatní dva odečítá sejf. Nejde o odhad tržního poplatku.
 - Při konfliktu dvou karet se druhá změna odmítne. Při výpadku zkontroluj po restartu **Aktivita** a **Důkaz**. Uzel může dokončit již připravenou operaci se stejným identifikátorem. Nezakládej stejný vklad naslepo.
 - Původní online PoC je nezávislý a nevidí lokální data. Aplikace nemá vzdálenou správu, skutečné doručování zpráv, nepřetržité měření neaktivity, fyzicky oddělené podepisující osoby, veřejné síťové peněženky ani bezpečnostní audit. Společný podpis není důkaz souhlasu dvou lidí.
-- Ověřená implementace, výzkum a hranice přenosu do produkce jsou v [zadání](docs/Zadani.md) a [protokolu](docs/Overeni.md).
+- Ověřená implementace, výzkum a hranice přenosu do produkce jsou v [zadání](docs/Zadani.md) a [protokolu](docs/Overeni.md). Audit a provedené opravy z 22. 12. 2026 jsou v [Audit.md](docs/Audit.md).
 
 ## Původ
 Vychází z [Bastionu](https://bastion-flax.vercel.app/), odkud pocházejí značka, ikona a dvě ukázkové fotografie. Vzhled vychází také z [Linky](https://linky.fit/). Samostatná lokální testovací implementace. Před veřejnou distribucí ověř oprávnění k původním grafickým podkladům. Písma a ikony mají přiložené licence. [Bitcoin Core](https://bitcoincore.org/en/download/) a [scure-btc-signer](https://github.com/paulmillr/scure-btc-signer) zajišťují validační a podpisové funkce.

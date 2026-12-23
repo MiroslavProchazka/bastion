@@ -234,6 +234,21 @@ h3 {
   font-size: 26px;
   margin: 16px 0 10px;
 }
+.panel h2 {
+  font-size: 26px;
+  margin: 16px 0 10px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 p {
   color: var(--sub);
   line-height: 1.55;
@@ -700,6 +715,9 @@ dialog {
 dialog[open] {
   animation: appear 0.24s ease-out;
 }
+dialog h2:focus {
+  outline: none;
+}
 dialog::backdrop {
   background: #040405af;
   backdrop-filter: blur(12px);
@@ -928,7 +946,7 @@ dialog[aria-busy='true']:before {
     grid-template-columns: 1fr 1fr;
   }
 }
-@media (max-width: 780px) {
+@media (max-width: 900px) {
   .wrap {
     padding-inline: 20px;
   }
@@ -1092,7 +1110,7 @@ dialog[aria-busy='true']:before {
     gap: 0;
   }
   .eye {
-    width: 38px;
+    width: 44px;
   }
   .caption {
     font-size: 14px;
@@ -1117,6 +1135,9 @@ dialog[aria-busy='true']:before {
     padding: 22px;
   }
   .panel h3 {
+    font-size: 23px;
+  }
+  .panel h2 {
     font-size: 23px;
   }
   .panel p {
@@ -1217,6 +1238,11 @@ dialog[aria-busy='true']:before {
     transition: none !important;
     animation: none !important;
   }
+  .busy:before,
+  dialog[aria-busy='true']:before {
+    left: 0;
+    width: 100%;
+  }
 }
 [hidden] {
   display: none !important;
@@ -1281,7 +1307,7 @@ dialog[aria-busy='true']:before {
 #toast {
   pointer-events: none;
 }
-@media (min-width: 781px) {
+@media (min-width: 901px) {
   .hero {
     padding-block: 38px 16px;
   }
@@ -1298,7 +1324,7 @@ dialog[aria-busy='true']:before {
     max-height: 438px;
   }
 }
-@media (max-width: 780px) {
+@media (max-width: 900px) {
   .statusline {
     justify-content: space-between;
   }

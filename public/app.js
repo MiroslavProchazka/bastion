@@ -12,11 +12,7 @@ const b = (a, t, i = '', cls = 'btn') =>
   `<button data-a="${a}" class="${cls}">${i ? icon(i) : ''}${t}</button>`
 const go = (a, t) => b(a, t + icon('arrow-right'), '', 'btn white')
 const fmt = (n) => n.toLocaleString('cs-CZ')
-const btc = (n) =>
-  (n / 1e8)
-    .toFixed(8)
-    .replace(/0{1,4}$/, '')
-    .replace('.', ',')
+const btc = (n) => (n / 1e8).toFixed(8).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',')
 const sats = (n) => fmt(n) + ' sat'
 const amount = (n) =>
   `<span class="amount ${btc(n).length > 8 ? 'long' : ''}">${btc(n)} <small>BTC</small></span>`
@@ -25,7 +21,7 @@ const date = (t) =>
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    timeZone: 'UTC',
+    timeZone: 'Europe/Prague',
   })
 const row = (a, t, p, i) =>
   b(a, `<div><b>${t}</b><small>${p}</small></div>${icon('chevron-right')}`, i, 'row')
@@ -44,7 +40,7 @@ const remaining = (seconds) => {
   return [
     days ? days + (days === 1 ? ' den' : days < 5 ? ' dny' : ' dní') : '',
     hours ? hours + ' h' : '',
-    mins % 60 && !hours ? (mins % 60) + ' min' : '',
+    mins % 60 && !days ? (mins % 60) + ' min' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -52,7 +48,9 @@ const remaining = (seconds) => {
 const contactLine = () =>
   `<button data-a="contact" class="contactLine"><img src="/contact.jpg" alt=""><b>${esc(v.person)}</b>${icon('chevron-right')}</button>`
 const status = { locked: 'Zamčeno', spent: 'Vybráno', active: 'Aktivováno' }
-let pendingKit
+let pendingKit,
+  invite = null,
+  jointTimer = null
 let state,
   v,
   page = 'home',
@@ -68,13 +66,20 @@ const toast = (t) => {
   timer = setTimeout(() => ($('#toast').textContent = ''), 4000)
 }
 function box(title, html, over = 'Bastion · Regtest') {
-  modal.innerHTML = `<div class="topline"><span class="kicker">${over}</span><button aria-label="Zavřít" data-a="close" class="circle">${icon('x')}</button></div><h2 id="boxTitle">${title}</h2>${html}<p class="err" role="alert"></p>`
+  modal.innerHTML = `<div class="topline"><span class="kicker">${over}</span><button aria-label="Zavřít" data-a="close" class="circle">${icon('x')}</button></div><h2 id="boxTitle" tabindex="-1">${title}</h2>${html}<p class="err" role="alert"></p>`
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
+  modal.querySelector('h2')?.focus({ preventScroll: true })
 }
 function error(e) {
   if (modal.open) $('#modal .err').textContent = e.message
   else toast(e.message)
+}
+function inviteBox(checked = false) {
+  box(
+    'Připojit kontakt',
+    `<p>Na druhém telefonu otevři přes Tailscale stejnou adresu aplikace a vyber Mám párovací kód.</p><code>${esc(location.origin)}</code><div class="digits">${invite.code.match(/.{4}/g).join(' ')}</div><p>Platí do ${new Date(invite.until).toLocaleTimeString('cs-CZ', { timeZone: 'Europe/Prague' })}. Kód ukaž jen vybranému člověku. Umožňuje ovládat tento sejf jako kontakt.</p>${checked ? '<p class="notice">Telefon ještě nepotvrdil. Kód zůstává zobrazený.</p>' : ''}${b('checkInvite', 'Zkontrolovat spojení', 'refresh-cw', 'btn white')}${b('unpair', 'Zrušit přístup', '', 'quiet')}`,
+  )
 }
 async function api(url, body) {
   const res = await fetch('/api/' + url, {
@@ -86,13 +91,20 @@ async function api(url, body) {
     method: body ? 'POST' : 'GET',
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => {
-    throw Error('Místní aplikace je nedostupná. Zkontroluj, zda běží.')
+    throw Error(
+      mobile
+        ? 'Zkontroluj připojení k Macu a Tailscale.'
+        : 'Místní aplikace je nedostupná. Zkontroluj, zda běží.',
+    )
   })
   if (mobile && res.status === 401) {
+    sessionStorage.setItem('notice', 'expired')
     location.replace('/')
     throw Error('Přístup vypršel.')
   }
   const data = await res.json()
+  const left = Number(res.headers.get('X-Bastion-Valid-For'))
+  if (mobile && left > 0) window.bastionExtend?.(left)
   if (mobile && data.access === 'contact') {
     location.replace('/')
     throw Error('Přístup se změnil.')
@@ -116,6 +128,7 @@ async function mutate(action, extra = {}, msg = '', dest = 'home') {
   loading = true
   document.body.classList.add('busy')
   modal.setAttribute('aria-busy', 'true')
+  main.setAttribute('aria-busy', 'true')
   try {
     state = await api('action', { action, id: v?.id, revision: state.revision, ...extra })
     select(state.id)
@@ -137,7 +150,8 @@ async function mutate(action, extra = {}, msg = '', dest = 'home') {
     if (
       action === 'refresh' ||
       e.message.includes('nedostupná') ||
-      e.message.includes('Ověření přes Bitcoin')
+      e.message.includes('Ověření přes Bitcoin') ||
+      e.message.includes('Příkaz nelze ověřit')
     )
       return offline(e)
     error(e)
@@ -145,6 +159,7 @@ async function mutate(action, extra = {}, msg = '', dest = 'home') {
     loading = false
     document.body.classList.remove('busy')
     modal.removeAttribute('aria-busy')
+    main.removeAttribute('aria-busy')
   }
 }
 function offline(e) {
@@ -212,31 +227,32 @@ function home() {
         : 'První výběr bude možný po 7 dnech.'
   return (
     selector() +
+    `<h1 class="sr-only">${esc(v.name)} · ${status[v.stage]}</h1>` +
     `<section class="balance ${v.stage}"><div class="summary">
- <div class="statusline"><div class="chip">${icon(locked ? 'shield-check' : spent ? 'check' : 'timer')}${status[v.stage]}${!locked && !spent && v.time - v.base >= 86400 ? ' · ' + Math.floor((v.time - v.base) / 86400) + '. den' : ''}</div>${contactLine()}</div>
+ <div class="statusline"><div class="chip">${icon(locked ? 'lock' : spent ? 'check' : 'timer')}${status[v.stage]}${!locked && !spent && v.time - v.base >= 86400 ? ' · ' + Math.floor((v.time - v.base) / 86400) + '. den' : ''}</div>${contactLine()}</div>
  <div class="money">${hide ? '<span class="amount">••••••</span>' : amount(v.balance)}${top}</div>
- <div class="caption">${hide ? 'Zůstatek skrytý' : sats(v.balance)} · ${locked ? 'Testovací vklad' : spent ? 'Sejf je prázdný' : 'Po odečtení poplatku'}</div>
+ <div class="caption">${hide ? 'Zůstatek skrytý' : sats(v.balance)} · ${locked ? 'Testovací vklad' : spent ? 'Sejf je prázdný' : 'Po odečtení poplatku za aktivaci'}</div>
  <div class="quickset">
  ${locked ? quick('activate', 'play', 'Aktivovat') : spent ? quick('new', 'plus', 'Nový sejf') : quick('withdraw', 'arrow-up-right', 'Vybrat')}
- ${quick('restore', 'shield-check', 'Obnova')}${quick('log', 'history', 'Aktivita')}${quick('proof', 'scan-line', 'Důkaz')}
+ ${quick('restore', 'shield-check', 'Obnova')}${quick('proof', 'scan-line', 'Důkaz')}
  </div></div>${art(v, esc)}</section>
- ${mobile && v.joint ? `<section class="panel joint"><h3>Čeká na souhlas kontaktu</h3><p>Společný výběr čeká do ${new Date(v.joint.until).toLocaleTimeString('cs-CZ')}. Změna kteréhokoli sejfu žádost zruší. Kontakt otevře svůj přehled a zvolí Obnovit.</p><div class="actions">${b('refresh', 'Ověřit stav', 'refresh-cw', 'btn small')}${b('cancelJoint', 'Zrušit žádost', '', 'quiet')}</div></section>` : ''}
+ ${mobile && v.joint ? `<section class="panel joint"><h2>Čeká na souhlas kontaktu</h2><p>Společný výběr čeká do ${new Date(v.joint.until).toLocaleTimeString('cs-CZ', { timeZone: 'Europe/Prague' })}. Změna kteréhokoli sejfu žádost zruší. Kontakt uvidí žádost v aplikaci do deseti sekund.</p><div class="actions">${b('refresh', 'Ověřit stav', 'refresh-cw', 'btn small')}${b('cancelJoint', 'Zrušit žádost', '', 'quiet')}</div></section>` : ''}
  <div class="panels">
  ${
    locked
-     ? `<section class="panel"><div class="heading">${icon('activity')}Heartbeat</div>
- <h3>${!v.due ? 'Vypnuto' : miss ? 'Čekám na tebe' : 'Další kontrola za ' + remaining(v.due - v.time)}</h3>
+     ? `<section class="panel"><div class="heading">${icon('activity')}Kontrola aktivity</div>
+ <h2>${!v.due ? 'Vypnuto' : miss ? 'Čekám na tebe' : 'Další kontrola za ' + remaining(v.due - v.time)}</h2>
  <p>${!v.due ? 'Aktivaci můžeš spustit ty nebo kontakt.' : miss ? 'Do automatické aktivace zbývá ' + remaining(v.due + 604800 - v.time) + '.' : 'Potvrď aktivitu, nebo vyzkoušej, co se stane bez odpovědi.'}</p>
- <div class="actions">${v.due ? b('beat', 'Jsem tady', 'check', 'btn small white') + b(miss ? 'expire' : 'miss', miss ? 'Nechat vypršet' : 'Vynechat kontrolu', '', 'quiet') : b('rules', 'Pravidla', 'info', 'quiet')}</div></section>`
-     : `<section class="panel"><div class="heading">${icon(spent ? 'circle-check' : 'timer')}${spent ? 'Potvrzeno' : 'Čas od aktivace'}</div><h3>${spent ? 'Vybráno ' + (hide ? '••••' : sats(v.sats - 1000)) : v.next ? 'Další milník za ' + remaining(v.nextTime - v.time) : 'Všechny cesty jsou otevřené'}</h3>
+ <div class="actions">${v.due ? b('beat', 'Jsem tady', 'check', 'btn small') + b(miss ? 'expire' : 'miss', miss ? 'Nechat vypršet' : 'Vynechat kontrolu', '', 'quiet') : b('rules', 'Pravidla', 'info', 'quiet')}</div></section>`
+     : `<section class="panel"><div class="heading">${icon(spent ? 'circle-check' : 'timer')}${spent ? 'Potvrzeno' : 'Čas od aktivace'}</div><h2>${spent ? 'Vybráno ' + (hide ? '••••' : sats(v.sats - 2 * v.fee)) : v.next ? 'Další milník za ' + remaining(v.nextTime - v.time) : 'Všechny cesty jsou otevřené'}</h2>
  <p>${sub}${spent ? ' ' + who[v.route] : v.routes.length ? ' · ' + v.routes.map((d) => who[d]).join(' · ') : ''}</p>${spent ? '' : tracker()}<div class="actions">
  ${spent ? go('proof', 'Zobrazit transakci') : (v.next ? go('jump-' + v.next, 'Přejít na ' + v.next + '. den') : '') + (v.routes.length ? b('withdraw', 'Vybrat', 'arrow-up-right') : '')}</div></section>`
  }
  <section class="panel">${
    spent
      ? `<div class="heading">${icon('file-check-2')}Dokončeno</div>
- <h3>Sejf je uzavřený</h3><p>Výstup byl utracen. Záloha už nemůže znovu spustit aktivaci ani výběr.</p><div class="actions">${b('log', 'Historie sejfu', 'history', 'btn small')}${b('new', 'Nový sejf', 'plus', 'quiet')}</div>`
-     : `<div class="heading">${icon('shield-check')}Obnova</div><h3>${v.verified ? 'Balíček ověřen' : 'Ověř si zálohu'}</h3>
+ <h2>Sejf je uzavřený</h2><p>Výstup byl utracen. Záloha už nemůže znovu spustit aktivaci ani výběr.</p><div class="actions">${b('log', 'Historie sejfu', 'history', 'btn small')}${b('new', 'Nový sejf', 'plus', 'quiet')}</div>`
+     : `<div class="heading">${icon('shield-check')}Obnova</div><h2>${v.verified ? 'Balíček ověřen' : 'Ověř si zálohu'}</h2>
  <p>${v.verified ? 'Ověřený soubor odpovídá aktuálnímu sejfu.' : locked ? 'Zkontroluj si, že má tvůj kontakt vše potřebné ke spuštění aktivace.' : 'Aktivace proběhla. Ověř, že má kontakt správný balíček pro případ ztráty přehledu.'}</p>
  <div class="actions">${b('restore', v.verified ? 'Zobrazit zálohu' : 'Připravit balíček', 'file-lock-2', 'btn small')}${b('letter', 'Dopis pro kontakt', '', 'quiet')}</div>`
  }</section></div>
@@ -308,6 +324,25 @@ function render() {
                 : page === 'restore'
                   ? restore()
                   : `<section class="inner"><h1>Aktivita <em>sejfu.</em></h1>${history()}${b('proof', 'Ověřit transakce', 'scan-line')}</section>`)
+  watchJoint()
+}
+function watchJoint() {
+  clearInterval(jointTimer)
+  jointTimer = null
+  if (!mobile || !v?.joint || v.unavailable) return
+  jointTimer = setInterval(async () => {
+    if (document.hidden || modal.open || loading) return
+    try {
+      const fresh = await api('state')
+      if (!fresh) return
+      const w = fresh.vaults.find((x) => x.id === v.id)
+      if (!w || !w.joint || w.stage !== v.stage) {
+        state = fresh
+        select(w?.id)
+        render()
+      }
+    } catch {}
+  }, 5000)
 }
 
 function setup(edit = false) {
@@ -475,14 +510,32 @@ async function handle(a) {
   if (mobile && a === 'invite') {
     const { code, until } = await api('invite', { id: v.id, revision: state.revision })
     v.invited = true
-    box(
-      'Připojit kontakt',
-      `<p>Na druhém telefonu otevři přes Tailscale stejnou adresu aplikace a vyber Mám párovací kód.</p><code>${esc(location.origin)}</code><div class="digits">${code.match(/.{4}/g).join(' ')}</div><p>Platí do ${new Date(until).toLocaleTimeString('cs-CZ')}. Kód ukaž jen vybranému člověku. Umožňuje ovládat tento sejf jako kontakt.</p>${go('refresh', 'Zkontrolovat spojení')}${b('unpair', 'Zrušit přístup', '', 'quiet')}`,
-    )
+    invite = { code, until, id: v.id }
+    inviteBox()
     setTimeout(() => {
       if (modal.querySelector('.digits')) modal.close()
     }, 600000)
     return
+  }
+  if (mobile && a === 'checkInvite') {
+    state = await api('state')
+    select(invite?.id)
+    const w = state.vaults.find((x) => x.id === invite?.id)
+    if (w?.paired) {
+      invite = null
+      return box(
+        'Kontakt připojen',
+        `<p>${esc(w.person)} se připojil k sejfu ${esc(w.name)}.</p>${b('close', 'Hotovo', 'check', 'btn white')}`,
+      )
+    }
+    if (!w?.invited || !invite) {
+      invite = null
+      return box(
+        'Kód vypršel',
+        `<p>Pozvánka už neplatí. Vytvoř nový kód v přístupu kontaktu.</p>${go('contact', 'Přístup kontaktu')}${b('close', 'Zavřít', '', 'quiet')}`,
+      )
+    }
+    return inviteBox(true)
   }
   if (mobile && a === 'unpair')
     return box(
@@ -514,7 +567,11 @@ async function handle(a) {
   if (a === 'beat') return mutate('beat', {}, 'Aktivita potvrzena.')
   if (cmd === 'rule') {
     if (v.stage === 'locked') return rules()
-    if (mobile && +arg === 365 && v.routes.includes(365)) return handle('contact')
+    if (mobile && +arg === 365 && v.routes.includes(365))
+      return box(
+        'Po roce může vybrat ' + esc(v.person),
+        `<p>Kontakt může od této chvíle vybrat celý zůstatek sám. Ty můžeš vybrat po 7 dnech se společným podpisem nebo po 30 dnech sám.</p><p>Kontakt má vlastní přístup jen k tomuto sejfu. Jeho přístup můžeš spravovat v přehledu sejfu.</p>${go('contact', 'Správa kontaktu')}${b('close', 'Zavřít', '', 'quiet')}`,
+      )
     if (v.routes.includes(+arg)) return handle('withdraw')
     return handle('jump-' + arg)
   }
@@ -549,7 +606,7 @@ async function handle(a) {
     return box(
       'Spustit odpočet?',
       `<p>${fromKit ? 'Použije se ověřená aktivace z balíčku.' : 'Odešleš předem podepsanou transakci.'} Prvních sedm dní nevybere nikdo. Potom se možnosti postupně otevřou.</p>
-  ${detail('Poplatek', sats(v.fee))}${txLine('TXID aktivace', v.activationId)}
+  ${detail('Poplatek za aktivaci', sats(v.fee))}${txLine('TXID aktivace', v.activationId)}
   <div class="notice">Po potvrzení už odpočet nejde zastavit. ${!v.verified ? 'Zálohu zatím nemáš ověřenou.' : ''}</div>
   ${go(fromKit ? 'start-contact' : 'start-owner', 'Aktivovat sejf')}${b('close', 'Zrušit', '', 'quiet')}`,
     )
@@ -592,14 +649,14 @@ async function handle(a) {
       )
     return box(
       'Požádat o souhlas?',
-      `<p>Kontakt bude mít 10 minut na schválení. Po potvrzení přijde zůstatek do testovací peněženky vlastníka a sejf se uzavře.</p><h3>${sats(v.sats - 2 * v.fee)}</h3>${detail('Poplatek', sats(v.fee))}${go('askJoint', 'Vytvořit žádost')}${b('close', 'Zrušit', '', 'quiet')}`,
+      `<p>Kontakt bude mít 10 minut na schválení. Po potvrzení přijde zůstatek do testovací peněženky vlastníka a sejf se uzavře.</p><h3>${sats(v.sats - 2 * v.fee)}</h3>${detail('Poplatek za aktivaci', sats(v.fee))}${detail('Poplatek za výběr', sats(v.fee))}${go('askJoint', 'Vytvořit žádost')}${b('close', 'Zrušit', '', 'quiet')}`,
     )
   }
   if (mobile && a === 'askJoint') return mutate('withdraw', { day: 7 }, 'Žádost je připravená pro kontakt.')
   if (cmd === 'sign')
     return box(
       'Potvrď výběr',
-      `<div class="recipient"><img src="/${+arg === 365 ? 'contact' : 'you'}.jpg" alt=""><div><small>Příjemce</small><h3>${+arg === 365 ? esc(v.person) : 'Vlastník sejfu'}</h3></div></div><div class="payout">${sats(v.sats - 2 * v.fee)}</div>${detail('Podepíše', who[arg])}${detail('Poplatek', sats(v.fee))}<p>Výběr ukončí tento sejf. Podpisy vytvoří místní testovací klíče.</p>${go('send-' + arg, 'Podepsat a vybrat')}${b('close', 'Zrušit', '', 'quiet')}`,
+      `<div class="recipient"><img src="/${+arg === 365 ? 'contact' : 'you'}.jpg" alt=""><div><small>Příjemce</small><h3>${+arg === 365 ? esc(v.person) : 'Vlastník sejfu'}</h3></div></div><div class="payout">${sats(v.sats - 2 * v.fee)}</div>${detail('Podepíše', who[arg])}${detail('Poplatek za aktivaci', sats(v.fee))}${detail('Poplatek za výběr', sats(v.fee))}<p>Výběr ukončí tento sejf. Podpisy vytvoří místní testovací klíče.</p>${go('send-' + arg, 'Podepsat a vybrat')}${b('close', 'Zrušit', '', 'quiet')}`,
     )
   if (cmd === 'send') return mutate('withdraw', { day: +arg }, 'Výběr potvrdil Bitcoin Core.')
 }

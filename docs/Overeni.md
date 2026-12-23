@@ -1,7 +1,7 @@
 # Bastion • protokol o ověření
 22. prosince 2026 | macOS arm64 | Node.js 26.13.0 | Bitcoin Core 32.1
 
-**Verdikt.** Zkušební aplikace na jednom Macu prošla 29 automatickými testy. Jde o vývojovou síť regtest, mince nemají hodnotu. Zkouška nedokládá bezpečnost úschovy skutečného majetku.
+**Verdikt.** Zkušební aplikace na jednom Macu prošla 46 automatickými testy (22. 12. 2026, po auditu). Jde o vývojovou síť regtest, mince nemají hodnotu. Zkouška nedokládá bezpečnost úschovy skutečného majetku. Nálezy a provedené opravy popisuje [Audit.md](Audit.md).
 
 ## Rychlá reprodukce
 1. Rozbal balíček pro Apple Silicon a otevři složku `bastion-app`. Sousední složka `core` obsahuje program pro ověřování bloků.

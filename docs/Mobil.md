@@ -22,7 +22,7 @@ Kontakt může spustit odpočet přímo z přehledu. Vlastník přes Regtest a O
 | Po 30 dnech | Vlastník může vybrat sám. | Vlastník |
 | Po 365 dnech | Kontakt může vybrat sám. | Kontakt |
 
-Žádost o společný výběr platí nejvýše deset minut skutečného času, do změny stavu sejfů nebo restartu. Dřívější možnosti zůstávají platné až do prvního výběru. Test všech cest vyžaduje tři různé sejfy. Vlastník může odpojit kontakt a umožnit nové párování. Odpojení neruší dříve staženou aktivační transakci.
+Žádost o společný výběr platí nejvýše deset minut skutečného času, do změny stavu sejfů nebo restartu. Kontakt se o nové žádosti dozví do deseti sekund, pokud má aplikaci otevřenou; vlastník vidí výsledek do pěti sekund. Dřívější možnosti zůstávají platné až do prvního výběru. Test všech cest vyžaduje tři různé sejfy. Vlastník může odpojit kontakt a umožnit nové párování. Odpojení neruší dříve staženou aktivační transakci.
 
 ## Provoz na Macu mini
 
@@ -34,10 +34,10 @@ Kontakt může spustit odpočet přímo z přehledu. Vlastník přes Regtest a O
 
 ## Hranice důvěry
 
-[SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/server) kontroluje výzvu, původ stránky, identitu služby, přítomnost a ověření uživatele. Relace trvá 15 minut. Po návratu z pozadí delším než minuta aplikace zahájí odhlášení. Aktivní připojení účtu je omezeno na jednu relaci. Při ztrátě telefonu může místní správce zrušit přístup vlastníka. Účet kontaktu se ruší u daného sejfu.
+[SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/server) kontroluje výzvu, původ stránky, identitu služby, přítomnost a ověření uživatele. Relace vyprší po 15 minutách bez aktivity, každý ověřený požadavek ji prodlouží a obnoví cookie. Po návratu z pozadí delším než minuta aplikace zahájí odhlášení. Aktivní připojení účtu je omezeno na jednu relaci. Při ztrátě telefonu může místní správce zrušit přístup vlastníka. Účet kontaktu se ruší u daného sejfu.
 
 Přístupový klíč ověřuje účet, bitcoinové transakce podepisuje Mac. Jeden člověk může ovládat obě role. Správce Macu má přístup k datům a může změnit párování. Tato laboratoř neslouží k nezávislé úschově, k právnímu ověření dědictví ani k obnově při ztrátě celého Macu. Kontrola aktivity a běh lhůt jsou simulované. Žádné skutečné převody, veřejný testnet ani audit.
 
 ## Ověření
 
-`npm test` spustí 41 testů včetně původních 29. Test mobilního rozhraní spustí samostatný server s dočasným TLS certifikátem vázaným jen na testovacího klienta a dvěma softwarovými autentizátory. Pokrývá registraci, odmítnutí chybného původu, opakování a vypršení výzev či relací, samostatný pohled kontaktu, schválení, odmítnutí i zneplatnění společné žádosti, restart, roční výběr a odpojení. Oznámení se testují bez skutečného doručení. Prohlížeč ověřil přihlašovací stránku ve dvou šířkách a aktivaci service workeru. Fyzický telefon, biometrická výzva, skutečné doručení a přístup z jiné sítě vyžadují samostatnou kontrolu.
+`npm test` spustí 46 testů včetně původních 29. Test mobilního rozhraní spustí samostatný server s dočasným TLS certifikátem vázaným jen na testovacího klienta a dvěma softwarovými autentizátory. Pokrývá registraci, odmítnutí chybného původu, opakování a vypršení výzev či relací, klouzavou 15minutovou relaci, samostatný pohled kontaktu, schválení, odmítnutí i zneplatnění společné žádosti, restart, roční výběr a odpojení. Ověřuje také bezpečnostní hlavičky včetně HSTS, gzip a cache statických souborů, férovost limitu přihlášení, obnovu aktivace z mempoolu a invarianty Taproot politiky (NUMS klíč, tři větve, jednotky BIP 68). Oznámení se testují bez skutečného doručení. Prohlížeč ověřil přihlašovací stránku ve dvou šířkách a aktivaci service workeru. Fyzický telefon, biometrická výzva, skutečné doručení a přístup z jiné sítě vyžadují samostatnou kontrolu. Kompletní audit a provedené opravy jsou v [Audit.md](Audit.md).

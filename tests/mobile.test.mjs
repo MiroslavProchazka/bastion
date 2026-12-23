@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes, generateKeyPairSync, sign, createHash } from 'node:crypto'
+import { gunzipSync } from 'node:zlib'
 import { encodeCBOR } from '@levischuck/tiny-cbor'
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -85,6 +86,10 @@ test('WebAuthn • povinné ověření uživatele, původ, jednorázovost, odvol
   await assert.rejects(finish(undefined, origin, false))
   const second = await finish()
   assert.throws(() => auth.get(sid))
+  time += 600000
+  assert.equal(auth.get(second).validFor, 900000)
+  time += 600000
+  assert.equal(auth.get(second).validFor, 900000)
   time += 900001
   assert.throws(() => auth.get(second))
   const last = await finish()
@@ -94,6 +99,11 @@ test('WebAuthn • povinné ověření uživatele, původ, jednorázovost, odvol
   const { code: expired } = auth.invite()
   time += 600001
   await assert.rejects(auth.options(expired))
+  // Jeden klient nesmí vyčerpat limit pro ostatní.
+  const fair = access(home(), origin, () => time)
+  for (let i = 0; i < 20; i++) await fair.options(undefined, 'client-a')
+  await assert.rejects(fair.options(undefined, 'client-a'), /mnoho/)
+  await fair.options(undefined, 'client-b')
 })
 let ca
 function boot(dir) {
@@ -158,13 +168,15 @@ function client(isAdmin = false) {
           res.on('data', (b) => (text += b))
           res.on('end', () => {
             try {
+              call.last = res.headers
               assert.equal(res.statusCode, expected, route + ' status ' + res.statusCode)
               const data = JSON.parse(text)
               if (res.headers['set-cookie']) {
                 const c = res.headers['set-cookie'][0]
                 assert.ok(c.includes('; Secure') && c.includes('HttpOnly') && c.includes('SameSite=Strict'))
-                cookie = c.split(';')[0]
-                view = ''
+                const freshCookie = c.split(';')[0]
+                if (freshCookie !== cookie) view = ''
+                cookie = freshCookie
               }
               if (data.view) view = data.view
               resolve(data)
@@ -215,6 +227,49 @@ test('Mobilní HTTPS rozhraní • dvě role, společný podpis, roční výběr
     const adminClient = client(true),
       owner = client(),
       contact = client()
+    const raw = (path, headers = {}) =>
+      new Promise((resolve, reject) => {
+        const req = https.request(
+          {
+            ca,
+            servername: 'bastion.example',
+            hostname: '127.0.0.1',
+            port,
+            path,
+            method: 'GET',
+            headers: { Host: new URL(origin).host, ...headers },
+          },
+          (res) => {
+            const chunks = []
+            res.on('data', (c) => chunks.push(c))
+            res.on('end', () =>
+              resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }),
+            )
+          },
+        )
+        req.on('error', reject)
+        req.end()
+      })
+    const page = await raw('/')
+    assert.equal(page.status, 200)
+    assert.match(page.headers['content-security-policy'], /default-src 'self'/)
+    assert.match(page.headers['strict-transport-security'], /max-age=604800/)
+    assert.equal(page.headers['cross-origin-opener-policy'], 'same-origin')
+    assert.equal(page.headers['x-frame-options'], 'DENY')
+    assert.equal(page.headers['cache-control'], 'no-store')
+    const compressed = await raw('/style.css', { 'Accept-Encoding': 'gzip' })
+    assert.equal(compressed.headers['content-encoding'], 'gzip')
+    assert.equal(compressed.headers['vary'], 'Accept-Encoding')
+    assert.equal(compressed.headers['cache-control'], 'no-store')
+    assert.ok(gunzipSync(compressed.body).toString().includes('--bg'))
+    const font = await raw('/2.woff2')
+    assert.equal(font.headers['cache-control'], 'public, max-age=3600')
+    assert.equal(font.headers['content-encoding'], undefined)
+    const fontGz = await raw('/2.woff2', { 'Accept-Encoding': 'gzip' })
+    assert.equal(fontGz.headers['cache-control'], 'public, max-age=3600')
+    assert.equal(fontGz.headers['content-encoding'], undefined)
+    const gzipOff = await raw('/style.css', { 'Accept-Encoding': 'gzip;q=0' })
+    assert.equal(gzipOff.headers['content-encoding'], undefined)
     await owner('state', null, 401)
     await owner('pair', {}, 401)
     await adminClient('pair', {}, 403, { Origin: origin })
@@ -223,6 +278,8 @@ test('Mobilní HTTPS rozhraní • dvě role, společný podpis, roční výběr
     const pair = await adminClient('pair', {})
     let s = await owner.login(pair.code)
     assert.equal(s.access, 'owner')
+    assert.equal(owner.last['x-bastion-valid-for'], '900000')
+    assert.ok(owner.last['set-cookie']?.[0].includes('Max-Age=900'))
     await owner('options', { code: pair.code }, 403)
     await owner('action', { action: 'refresh' }, 401, { 'X-View': 'wrong' })
     const create = { action: 'create', sats: 300000, name: 'Rodina', person: 'Jan', interval: 30 }
@@ -238,6 +295,7 @@ test('Mobilní HTTPS rozhraní • dvě role, společný podpis, roční výběr
       c.vaults.map((v) => v.id),
       [first],
     )
+    await act(contact, 'refresh', first, {}, 200)
     assert.equal(c.vaults[0].owner, undefined)
     await contact('kit/' + first, null, 403)
     await contact('proof/' + other, null, 403)
@@ -275,6 +333,9 @@ test('Mobilní HTTPS rozhraní • dvě role, společný podpis, roční výběr
     s = await act(replacement, 'withdraw', other, { day: 365 })
     assert.equal(s.vaults[0].route, 365)
     assert.equal(s.vaults[0].balance, 0)
+    await owner.login()
+    await owner('logout', {}, 200, { 'X-View': '' })
+    await owner('state', null, 401)
     await owner.login()
     await adminClient('revoke', {})
     await owner('state', null, 401)

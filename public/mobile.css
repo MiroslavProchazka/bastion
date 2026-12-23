@@ -27,7 +27,7 @@
   background: var(--raised);
 }
 .unlock {
-  min-height: calc(100svh - 190px);
+  min-height: calc(100svh - 250px);
   display: grid;
   align-items: center;
   grid-template-columns: 1fr 1fr;
@@ -126,12 +126,12 @@
   overscroll-behavior: contain;
   max-height: 92dvh;
 }
-@media (min-width: 781px) and (max-width: 970px) {
+@media (min-width: 901px) and (max-width: 970px) {
   .mobile nav button {
     padding-inline: 10px;
   }
 }
-@media (max-width: 780px) {
+@media (max-width: 900px) {
   .unlock {
     display: flex;
     flex-direction: column;
@@ -176,7 +176,21 @@
     font-size: 16px;
   }
 }
-@media (max-height: 700px) and (max-width: 780px) {
+@media (max-height: 840px) and (max-width: 900px) {
+  .unlock {
+    min-height: calc(100svh - 230px);
+  }
+  .vaultMark {
+    width: min(78vw, 36svh, 300px);
+  }
+  .unlock h1 {
+    margin-bottom: 10px;
+  }
+  .unlock p:not(.err) {
+    margin-bottom: 18px;
+  }
+}
+@media (max-height: 700px) and (max-width: 900px) {
   .vaultMark {
     width: 205px;
   }
@@ -212,4 +226,15 @@
 }
 .mobile .switch {
   display: none;
+}
+.contactUI #status {
+  pointer-events: auto;
+}
+.unlock p.gateNote,
+.unlock p.gateNote:not(.err) {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #ffd595;
+  margin: -8px auto 16px;
+  max-width: 320px;
 }

@@ -2,10 +2,11 @@ import { createServer } from 'node:http'
 import { createServer as createTLS } from 'node:https'
 import { isIPv4 } from 'node:net'
 import { X509Certificate } from 'node:crypto'
-import { readFileSync, mkdirSync, existsSync } from 'node:fs'
+import { readFileSync, mkdirSync, existsSync, lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { resolve, join, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import QRCode from 'qrcode'
 import { access, ensure, Denied } from './lib/access.mjs'
 import { mobileActions } from './lib/mobile-actions.mjs'
@@ -61,6 +62,8 @@ const dir = resolve(
     ),
 )
 mkdirSync(dir, { recursive: true, mode: 0o700 })
+if (!lstatSync(dir).isDirectory() || lstatSync(dir).mode & 0o077)
+  throw Error('Složka s daty Bastionu musí mít oprávnění jen pro vlastníka (0700): ' + dir)
 const auth = access(dir, origin)
 const push = createPush(dir, origin)
 const qr = origin === local ? null : await QRCode.toDataURL(origin, { margin: 3, width: 300 })
@@ -77,9 +80,10 @@ let n
 let tail = Promise.resolve(),
   lab,
   actions
+const requests = new Map()
 function reload() {
   lab = new Lab(n, dir)
-  actions = mobileActions(lab, auth, push)
+  actions = mobileActions(lab, auth, push, requests)
 }
 const headers = {
   'Content-Security-Policy':
@@ -88,9 +92,22 @@ const headers = {
   'Cross-Origin-Resource-Policy': 'same-origin',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
+  'Cross-Origin-Opener-Policy': 'same-origin',
   'Referrer-Policy': 'no-referrer',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
 }
+const tlsHeaders = secure ? { ...headers, 'Strict-Transport-Security': 'max-age=604800' } : headers
+function wantsGzip(value) {
+  return String(value || '')
+    .split(',')
+    .some((part) => {
+      const [name, ...params] = part.trim().split(';')
+      const q = params.map((p) => p.trim()).find((p) => p.startsWith('q='))
+      return name.trim() === 'gzip' && (!q || Number(q.slice(2)) > 0)
+    })
+}
+const cacheable = new Set(['.woff2', '.png', '.jpg', '.svg'])
+const compressible = new Set(['.html', '.css', '.js', '.svg', '.webmanifest'])
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css',
@@ -120,16 +137,30 @@ function asset(path, admin) {
 function endpoint(admin) {
   const httpOptions = { requestTimeout: 12000, headersTimeout: 10000 }
   const listener = async (req, res) => {
-    const send = (status, body, type = 'application/json') => {
-      res.writeHead(status, { ...headers, 'Content-Type': type })
+    const activeHeaders = secure && !admin ? tlsHeaders : headers
+    const send = (status, body, type = 'application/json', extra = {}) => {
+      res.writeHead(status, { ...activeHeaders, 'Content-Type': type, ...extra })
       res.end(type === 'application/json' ? JSON.stringify(body) : body)
     }
     try {
       if (!admin && bind !== '127.0.0.1') ensure(inVpn(req.socket.remoteAddress))
       ensure(req.headers.host === (admin ? new URL(adminOrigin).host : host))
       const path = req.url
-      if (req.method === 'GET' && !path.startsWith('/api/'))
-        return send(200, asset(path, admin), path === '/' ? types['.html'] : types[extname(path)])
+      if (req.method === 'GET' && !path.startsWith('/api/')) {
+        const kind = path === '/' ? '.html' : extname(path)
+        const type = kind === '.html' ? types['.html'] : types[kind]
+        const data = asset(path, admin)
+        const extra = {}
+        if (cacheable.has(kind)) extra['Cache-Control'] = 'public, max-age=3600'
+        if (compressible.has(kind)) {
+          extra['Vary'] = 'Accept-Encoding'
+          if (wantsGzip(req.headers['accept-encoding'])) {
+            extra['Content-Encoding'] = 'gzip'
+            return send(200, gzipSync(data), type, extra)
+          }
+        }
+        return send(200, data, type, extra)
+      }
       ensure(
         path.startsWith('/api/') &&
           req.headers['x-bastion'] === 'regtest' &&
@@ -175,7 +206,7 @@ function endpoint(admin) {
           ?.split(/;\s*/)
           .find((x) => x.startsWith(cookie + '='))
           ?.slice(cookie.length + 1)
-        if (route === 'options') return auth.options(q.code)
+        if (route === 'options') return auth.options(q.code, req.socket.remoteAddress || '')
         if (route === 'finish') {
           const session = await auth.finish(q)
           if (sid) auth.logout(sid)
@@ -189,6 +220,8 @@ function endpoint(admin) {
         }
         const user = auth.get(sid)
         if (route !== 'state' || req.headers['x-view']) ensure(req.headers['x-view'] === user.view, 401)
+        res.setHeader('Set-Cookie', setCookie(sid))
+        res.setHeader('X-Bastion-Valid-For', String(user.validFor))
         try {
           return await actions.handle(user, route, q)
         } catch (e) {

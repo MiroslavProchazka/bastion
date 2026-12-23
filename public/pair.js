@@ -34,12 +34,17 @@ document.addEventListener('click', async (e) => {
       const { code, until } = await api('pair', true)
       $('#steps').innerHTML =
         '<p class="digits"></p><p>Kód může založit účet vlastníka. Zadej ho jen ve vlastní aplikaci. Platí do ' +
-        new Date(until).toLocaleTimeString('cs-CZ') +
+        new Date(until).toLocaleTimeString('cs-CZ', { timeZone: 'Europe/Prague' }) +
         '.</p><button id="check" class="btn">Zkontrolovat spojení</button>'
       $('.digits').textContent = code.match(/.{4}/g).join(' ')
       setTimeout(() => location.reload(), 600000)
     }
-    if (e.target.id === 'revoke' && confirm('Odpojit přístup vlastníka včetně odběrů oznámení?')) {
+    if (e.target.id === 'revoke') {
+      $('#steps').innerHTML =
+        '<h3>Odpojit vlastníka?</h3><p>Zruší se přístup vlastníka i jeho odběry oznámení. Sejfy a přístupy kontaktů zůstanou.</p><div class="actions"><button class="btn white" id="revoke-confirm">Ano, odpojit</button><button class="btn" id="revoke-cancel">Zpět</button></div>'
+    }
+    if (e.target.id === 'revoke-cancel') location.reload()
+    if (e.target.id === 'revoke-confirm') {
       await api('revoke', true)
       location.reload()
     }
